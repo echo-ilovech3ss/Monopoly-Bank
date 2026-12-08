@@ -42,6 +42,7 @@ unsigned long lastpress = 0;
 unsigned long lastActionTime = 0;
 const unsigned long wait = 180;
 const unsigned long TIMEOUT_MS = 25000;
+const long MAX_TX_AMOUNT = 99999;
 
 void popup(const char* title, const char* line1, const char* line2, int ms) {
   screen.clearDisplay();
@@ -232,12 +233,16 @@ void renderTransferMenu(int targets[], int count, int selIndex) {
 void handleTransfer() {
   if (amount <= 0) {
     popup("ERROR", "Amount is $0", nullptr, 1200);
+    lastpress = millis();
+    lastActionTime = lastpress;
     bankscreen();
     return;
   }
 
   if (players[activeplayer].money < amount) {
     popup("NO FUNDS", "Not enough cash!", nullptr, 1500);
+    lastpress = millis();
+    lastActionTime = lastpress;
     bankscreen();
     return;
   }
@@ -252,12 +257,15 @@ void handleTransfer() {
 
   if (count == 0) {
     popup("NO TARGETS", "No other players", "registered yet", 1600);
+    lastpress = millis();
+    lastActionTime = lastpress;
     bankscreen();
     return;
   }
 
   int sel = 0;
   renderTransferMenu(targets, count, sel);
+  while (digitalRead(ok) == LOW) delay(10);
   delay(250);
 
   unsigned long menuAction = millis();
@@ -269,8 +277,10 @@ void handleTransfer() {
     }
 
     if (digitalRead(reset) == LOW || digitalRead(mode) == LOW) {
-      delay(200);
-      lastActionTime = millis();
+      while (digitalRead(reset) == LOW || digitalRead(mode) == LOW) delay(10);
+      delay(50);
+      lastpress = millis();
+      lastActionTime = lastpress;
       bankscreen();
       return;
     }
@@ -329,16 +339,19 @@ void handlebuttons() {
 
   if (digitalRead(btn100) == LOW) {
     amount += 100;
+    if (amount > MAX_TX_AMOUNT) amount = MAX_TX_AMOUNT;
     actionTaken = true;
     bankscreen();
   }
   else if (digitalRead(btn10) == LOW) {
     amount += 10;
+    if (amount > MAX_TX_AMOUNT) amount = MAX_TX_AMOUNT;
     actionTaken = true;
     bankscreen();
   }
   else if (digitalRead(btn1) == LOW) {
     amount += 1;
+    if (amount > MAX_TX_AMOUNT) amount = MAX_TX_AMOUNT;
     actionTaken = true;
     bankscreen();
   }
@@ -358,6 +371,14 @@ void handlebuttons() {
 
     if (opMode == 2) {
       handleTransfer();
+      return;
+    }
+
+    if (amount <= 0) {
+      popup("ERROR", "Amount is $0", nullptr, 1200);
+      lastpress = millis();
+      lastActionTime = lastpress;
+      bankscreen();
       return;
     }
 
@@ -411,6 +432,8 @@ void passgo() {
   unsigned long start = millis();
   while (millis() - start < 8000) {
     if (digitalRead(ok) == LOW || digitalRead(reset) == LOW) {
+      while (digitalRead(ok) == LOW || digitalRead(reset) == LOW) delay(10);
+      lastpress = millis();
       break;
     }
 
